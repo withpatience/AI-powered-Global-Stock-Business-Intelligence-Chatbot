@@ -1,77 +1,66 @@
 # MarketMind AI — FastAPI backend
 
-This folder contains the first backend foundation. It is intentionally honest about its current state: health checks work, API routes and input validation exist, but live market data, news, company fundamentals, and AI responses are **not connected yet**. Data endpoints return HTTP 503 with a clear `provider_not_configured` response instead of inventing prices or headlines.
+Includes provider-backed stock search, symbol directory, quote/chart endpoints, a bounded screener, and headline-only financial news for US, China/Hong Kong, and India.
 
-## 1. What the backend does
+## Routes
 
-The frontend will call this API over HTTP. FastAPI receives each request, validates its inputs, calls a service/provider, and returns JSON. The API is split into routers so each feature can grow independently.
+| Method | Route | Description |
+|---|---|---|
+| GET | `/api/stocks/search?query=apple&market=US` | Search ticker/company |
+| GET | `/api/stocks?market=INDIA&limit=50&offset=0` | Paginated provider symbol directory |
+| GET | `/api/stock/AAPL` | Quote |
+| GET | `/api/stock/AAPL/chart?interval=1day&outputsize=90` | Historical candles |
+| GET | `/api/news?market=CHINA&limit=20` | Market headlines |
+| GET | `/api/news?market=US&symbol=AAPL` | Company headlines |
+| GET | `/api/screener?market=US&min_price=10&min_change_percent=1` | Price/change screener |
 
-## 2. Run locally
+Markets: `US`, `CHINA` (China/Hong Kong), `INDIA`.
 
-Use Python 3.11 or newer.
+## Setup
+
+Python 3.11+:
 
 ```bash
 cd backend
 python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Activate the environment:
-
-- macOS/Linux: `source .venv/bin/activate`
-- Windows PowerShell: `.venv\Scripts\Activate.ps1`
-
-Install and run:
+Copy `.env.example` to `.env`, add your Twelve Data key, then run:
 
 ```bash
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-On Windows, copy `.env.example` to `.env` manually if `cp` is unavailable.
+API docs: `http://127.0.0.1:8000/docs`. Get an API key at [Twelve Data](https://twelvedata.com/).
 
-Open:
-- API docs: http://127.0.0.1:8000/docs
-- Health check: http://127.0.0.1:8000/health
-- Root: http://127.0.0.1:8000/
+## Provider limits and licensing
 
-## 3. Available routes
+Twelve Data's Basic/free tier is intended for testing/internal use, not public display. It provides a limited daily credit allowance (currently 800 credits/day) and international exchange coverage is plan-dependent. Batch quotes consume credits per symbol. See [pricing](https://twelvedata.com/pricing) and [business pricing](https://twelvedata.com/pricing-business). This integration does not promise complete coverage or real-time data for every US, Chinese/Hong Kong or Indian listing.
 
-| Method | Route | Current behavior |
-|---|---|---|
-| GET | `/health` | Working health check |
-| GET | `/api/market/overview` | 503 until market-data provider is connected |
-| GET | `/api/stock/{symbol}` | 503 until market-data provider is connected |
-| GET | `/api/stock/{symbol}/chart` | Validates interval/period; then 503 |
-| GET | `/api/news` | 503 until news provider is connected |
-| POST | `/api/chat` | Validates chat request; then 503 until LLM is connected |
-| GET | `/api/screener` | 503 until market data/fundamentals are connected |
-| GET | `/api/company/{symbol}` | 503 until company data/filings are connected |
+The app refuses public production quote/chart/screener requests unless `MARKET_DATA_DISPLAY_RIGHTS_CONFIRMED=true`. Set this only after your provider contract explicitly permits public display and redistribution for the exchanges in scope. The symbol reference directory is not proof of quote entitlement. Data may be delayed.
 
-FastAPI generates interactive OpenAPI docs at `/docs`.
+## News
 
-## 4. Connect the frontend
+Headline, publisher, timestamp and original link are aggregated from Google News RSS. Article body text is not republished. Publisher terms still apply; confirm commercial usage rights before launch. RSS availability/relevance are not guaranteed.
 
-The frontend should call endpoints such as `http://127.0.0.1:8000/api/stock/NVDA`. The CORS allow-list is configured in `.env` using `ALLOWED_ORIGINS`. Add the exact origin used by your local frontend or deployed site. Do not use a wildcard in production when credentials are enabled.
+## CORS and privacy
 
-## 5. Environment variables and secrets
+Set `ALLOWED_ORIGINS` to the exact deployed frontend origin. Codespaces forwarded domains are also allowed. No login, registration, authentication, profiles, or user database is implemented.
 
-Copy `.env.example` to `.env`. Put provider credentials in `.env` or your hosting provider's secret manager. The real `.env` is ignored by Git. Never paste API keys into source code or commit them.
-
-## 6. Run tests
+## Tests
 
 ```bash
-pip install -r requirements.txt
-pytest
+pytest -v
 ```
 
-## 7. Next implementation steps
+Tests use mocked responses and do not spend API credits.
 
-1. Choose a market-data provider whose free tier and redistribution terms fit the product.
-2. Implement a provider adapter in a service module; normalize US and Indian/Chinese exchange symbols and currencies.
-3. Add news ingestion with source URLs, publication timestamps, and deduplication.
-4. Connect an LLM with retrieval from trusted filings/news and citations.
-5. Add a database for users, watchlists, saved research, and cached provider responses.
-6. Add authentication, rate limits, logging, and deployment configuration before public launch.
+## Known limitations
 
-Market information can be delayed or licensed. Display provider, exchange, currency, timestamp, and delay status in the product. AI output is informational, not investment advice.
+- Symbol universe depends on provider country catalog and exchange coverage.
+- Screener filters price and percentage change only. Market cap, P/E, sector, revenue and other fundamentals require additional licensed fundamentals access and a later extension.
+- Screener quote requests are capped at 50 symbols per page; add caching/pagination to control credit use.
+- Company fundamentals and AI chat are not integrated in this PR.
