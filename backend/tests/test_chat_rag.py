@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services import llm, rag
+from app.routers import chat as chat_router
+from app.services import rag
 
 client = TestClient(app)
 
@@ -17,7 +18,7 @@ def test_chat_uses_retrieved_context_and_returns_sources(monkeypatch):
         seen["message"] = message
         seen["context"] = context
         return "Use primary disclosures to verify the claim [1]."
-    monkeypatch.setattr(llm, "generate_answer", fake_generate)
+    monkeypatch.setattr(chat_router, "generate_answer", fake_generate)
 
     response = client.post("/api/chat", json={"message": "How should I research a company?", "market": "US"})
     assert response.status_code == 200
@@ -35,7 +36,7 @@ def test_chat_rejects_empty_message():
 def test_chat_requires_llm_configuration(monkeypatch):
     from fastapi import HTTPException
     monkeypatch.setattr(rag, "retrieve_context", lambda **kwargs: {"context": "", "sources": [], "warnings": []})
-    monkeypatch.setattr(llm, "generate_answer", lambda *args: (_ for _ in ()).throw(
+    monkeypatch.setattr(chat_router, "generate_answer", lambda *args: (_ for _ in ()).throw(
         HTTPException(status_code=503, detail={"code": "llm_not_configured", "message": "missing key"})
     ))
     response = client.post("/api/chat", json={"message": "What is happening in markets?"})
