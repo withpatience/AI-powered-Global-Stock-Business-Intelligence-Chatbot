@@ -1,19 +1,17 @@
 from fastapi import APIRouter, Query
-
-from app.dependencies import provider_not_configured
-
+from app.config import get_settings
+from app.services.twelve_data import quote_stock, stock_chart
+from fastapi import HTTPException
 router = APIRouter(prefix="/stock", tags=["stocks"])
-
-
+def _require_display_rights():
+    settings=get_settings()
+    if settings.environment.lower()=="production" and not settings.market_data_display_rights_confirmed:
+        raise HTTPException(status_code=403,detail={"code":"market_data_display_rights_required","message":"The provider plan must explicitly permit public display/redistribution before production quotes are served."})
 @router.get("/{symbol}")
 def get_stock(symbol: str):
-    provider_not_configured("market-data provider")
-
-
+    _require_display_rights()
+    return quote_stock(symbol)
 @router.get("/{symbol}/chart")
-def get_stock_chart(
-    symbol: str,
-    interval: str = Query(default="1d", pattern="^(1m|5m|15m|1h|1d|1wk|1mo)$"),
-    period: str = Query(default="1mo", pattern="^(1d|5d|1mo|3mo|6mo|1y|5y)$"),
-):
-    provider_not_configured("historical market-data provider")
+def get_stock_chart(symbol: str, interval: str=Query(default="1day",pattern="^(1min|5min|15min|30min|1h|1day|1week|1month)$"), outputsize: int=Query(default=90,ge=1,le=5000)):
+    _require_display_rights()
+    return stock_chart(symbol,interval=interval,outputsize=outputsize)
