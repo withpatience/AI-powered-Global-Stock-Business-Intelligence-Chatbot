@@ -8,7 +8,7 @@ client = TestClient(app)
 
 
 def test_chat_uses_retrieved_context_and_returns_sources(monkeypatch):
-    monkeypatch.setattr(rag, "retrieve_context", lambda **kwargs: {
+    monkeypatch.setattr(chat_router, "retrieve_context", lambda **kwargs: {
         "context": "[1] MarketMind Research Notes",
         "sources": [{"id": "kb:research", "title": "MarketMind Research Notes", "publisher": "MarketMind research guide", "url": None, "published_at": None, "type": "knowledge_base"}],
         "warnings": [],
@@ -35,7 +35,7 @@ def test_chat_rejects_empty_message():
 
 def test_chat_requires_llm_configuration(monkeypatch):
     from fastapi import HTTPException
-    monkeypatch.setattr(rag, "retrieve_context", lambda **kwargs: {"context": "", "sources": [], "warnings": []})
+    monkeypatch.setattr(chat_router, "retrieve_context", lambda **kwargs: {"context": "", "sources": [], "warnings": []})
     monkeypatch.setattr(chat_router, "generate_answer", lambda *args: (_ for _ in ()).throw(
         HTTPException(status_code=503, detail={"code": "llm_not_configured", "message": "missing key"})
     ))
