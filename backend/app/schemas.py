@@ -17,13 +17,15 @@ class ApiStatus(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
-    symbols: list[str] = Field(default_factory=list, max_length=20)
+    market: Literal["US", "CHINA", "INDIA"] = "US"
+    symbols: list[str] = Field(default_factory=list, max_length=5)
 
 
 class ChatResponse(BaseModel):
     answer: str
-    provider_status: Literal["not_configured"]
+    provider_status: Literal["connected"]
     sources: list[dict[str, Any]] = Field(default_factory=list)
+    retrieval_warnings: list[str] = Field(default_factory=list)
     disclaimer: str = "AI-generated research is informational only, not investment advice."
 
 

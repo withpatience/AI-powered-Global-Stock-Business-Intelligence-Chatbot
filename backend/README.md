@@ -42,6 +42,22 @@ Twelve Data's Basic/free tier is intended for testing/internal use, not public d
 
 The app refuses public production quote/chart/screener requests unless `MARKET_DATA_DISPLAY_RIGHTS_CONFIRMED=true`. Set this only after your provider contract explicitly permits public display and redistribution for the exchanges in scope. The symbol reference directory is not proof of quote entitlement. Data may be delayed.
 
+## AI chat and retrieval-augmented generation (RAG)
+
+The `POST /api/chat` endpoint retrieves relevant MarketMind research notes and current headline metadata from Google News RSS, then passes that evidence to an OpenAI-compatible chat-completions provider. Responses include source titles, publisher names, timestamps and original links. RSS supplies headlines only, not article bodies. The local retrieval layer uses transparent token-overlap ranking and does not require a vector database or embedding downloads.
+
+Configure these server-side values in `backend/.env`:
+
+```env
+LLM_API_KEY=your_provider_api_key
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+```
+
+Use the base URL and model required by your chosen OpenAI-compatible provider. Never put the key in HTML or JavaScript. Without an LLM key, `POST /api/chat` returns HTTP 503 with `llm_not_configured`; no fake AI answer is generated. The chat request is stateless: no login, conversation history, cookies or user profile is stored. Retrieved source links are evidence for the response, not endorsements.
+
+The RAG knowledge notes are in `backend/app/knowledge/`. Add reviewed Markdown reference notes there to extend the static corpus. News retrieval is performed per request and can be unavailable if the RSS feed is unreachable. The model is instructed to state when evidence is insufficient; always verify important claims against primary disclosures.
+
 ## News
 
 Headline, publisher, timestamp and original link are aggregated from Google News RSS. Article body text is not republished. Publisher terms still apply; confirm commercial usage rights before launch. RSS availability/relevance are not guaranteed.
